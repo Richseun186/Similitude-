@@ -52,22 +52,17 @@ const PRIMARY_SUBJECTS = [
 const JUNIOR_SUBJECTS = [
   ['English Studies', 'ENG', 'core', null],
   ['Mathematics', 'MTH', 'core', null],
-  ['Basic Science', 'BSC', 'core', null],
-  ['Basic Technology', 'BTE', 'core', null],
-  ['Social Studies', 'SOS', 'core', null],
-  ['Civic Education', 'CIV', 'core', null],
+  ['Intermediate Science', 'ISC', 'core', null],
+  ['Citizenship and Heritage Studies', 'CHS', 'core', null],
+  ['Pre-Vocational Studies', 'PVS', 'core', null],
   ['Business Studies', 'BUS', 'core', null],
-  ['Agricultural Science', 'AGR', 'core', null],
-  ['Home Economics', 'HEC', 'core', null],
-  ['Computer Studies (ICT)', 'ICT', 'core', null],
+  ['Digital Technology', 'DGT', 'core', null],
   ['Physical and Health Education', 'PHE', 'core', null],
   ['Cultural and Creative Arts', 'CCA', 'core', null],
-  ['Christian Religious Studies', 'CRS', 'elective', null],
-  ['Islamic Religious Studies', 'IRS', 'elective', null],
-  ['Nigerian Language', 'NGL', 'elective', null],
+  ['History', 'HST', 'core', null],
+  ['Religious Knowledge', 'RKG', 'core', null],
   ['French', 'FRE', 'elective', null],
   ['Arabic', 'ARA', 'elective', null],
-  ['Security Education', 'SEC', 'elective', null],
 ];
 
 const SENIOR_SUBJECTS = [
@@ -123,12 +118,12 @@ const SENIOR_SUBJECTS = [
 // ---------------------------------------------------------------------------
 const STAGE_CORE = {
   primary: ['English Studies', 'Mathematics', 'Basic Science and Technology', 'National Values Education', 'Cultural and Creative Arts', 'Nigerian Language', 'Pre-Vocational Studies', 'Physical and Health Education', 'Computer Studies (ICT)', 'Christian Religious Studies'],
-  junior: ['English Studies', 'Mathematics', 'Basic Science', 'Basic Technology', 'Social Studies', 'Civic Education', 'Business Studies', 'Agricultural Science', 'Home Economics', 'Computer Studies (ICT)', 'Physical and Health Education', 'Cultural and Creative Arts', 'Christian Religious Studies'],
+  junior: ['English Studies', 'Mathematics', 'Intermediate Science', 'Citizenship and Heritage Studies', 'Pre-Vocational Studies', 'Business Studies', 'Digital Technology', 'Physical and Health Education', 'Cultural and Creative Arts', 'History', 'Religious Knowledge'],
   senior: ['English Language', 'Mathematics', 'Civic Education'],
 };
 const STAGE_ELECTIVES = {
   primary: ['Islamic Religious Studies', 'French', 'Arabic'],
-  junior: ['Islamic Religious Studies', 'Nigerian Language', 'French', 'Security Education'],
+  junior: ['French'],
 };
 const SENIOR_STREAM_ELECTIVES = {
   Science: ['Biology', 'Chemistry', 'Physics', 'Further Mathematics', 'Agricultural Science', 'Computer Science', 'Data Processing', 'Health Education', 'Technical Drawing'],
@@ -148,16 +143,16 @@ const CLASSES = [
 ];
 
 const TEACHERS = [
-  { name: 'Mrs. Adaeze Okafor', username: 'adaeze.okafor', staffNo: 'STF/001', designation: 'both', formClass: 'JSS1A', phone: '+234 803 100 0001', teaches: [['Mathematics', 'junior', ['JSS1A', 'JSS1B']], ['Basic Science', 'junior', ['JSS1A']]] },
-  { name: 'Mr. Ibrahim Bello', username: 'ibrahim.bello', staffNo: 'STF/002', designation: 'both', formClass: 'JSS1B', phone: '+234 803 100 0002', teaches: [['English Studies', 'junior', ['JSS1A', 'JSS1B']], ['Social Studies', 'junior', ['JSS1B']]] },
-  { name: 'Mrs. Grace Adeyemi', username: 'grace.adeyemi', staffNo: 'STF/003', designation: 'both', formClass: 'JSS2A', phone: '+234 803 100 0003', teaches: [['Basic Science', 'junior', ['JSS2A', 'JSS3A']], ['Agricultural Science', 'junior', ['JSS2A']]] },
-  { name: 'Mr. Chukwuma Eze', username: 'chukwuma.eze', staffNo: 'STF/004', designation: 'both', formClass: 'JSS3A', phone: '+234 803 100 0004', teaches: [['Social Studies', 'junior', ['JSS2A', 'JSS3A']], ['Civic Education', 'junior', ['JSS3A']]] },
+  { name: 'Mrs. Adaeze Okafor', username: 'adaeze.okafor', staffNo: 'STF/001', designation: 'both', formClass: 'JSS1A', phone: '+234 803 100 0001', teaches: [['Mathematics', 'junior', ['JSS1A', 'JSS1B']], ['Intermediate Science', 'junior', ['JSS1A']]] },
+  { name: 'Mr. Ibrahim Bello', username: 'ibrahim.bello', staffNo: 'STF/002', designation: 'both', formClass: 'JSS1B', phone: '+234 803 100 0002', teaches: [['English Studies', 'junior', ['JSS1A', 'JSS1B']], ['Citizenship and Heritage Studies', 'junior', ['JSS1B']]] },
+  { name: 'Mrs. Grace Adeyemi', username: 'grace.adeyemi', staffNo: 'STF/003', designation: 'both', formClass: 'JSS2A', phone: '+234 803 100 0003', teaches: [['Intermediate Science', 'junior', ['JSS2A', 'JSS3A']], ['Pre-Vocational Studies', 'junior', ['JSS2A']]] },
+  { name: 'Mr. Chukwuma Eze', username: 'chukwuma.eze', staffNo: 'STF/004', designation: 'both', formClass: 'JSS3A', phone: '+234 803 100 0004', teaches: [['Citizenship and Heritage Studies', 'junior', ['JSS2A', 'JSS3A']]] },
   { name: 'Mr. Tunde Balogun', username: 'tunde.balogun', staffNo: 'STF/005', designation: 'both', formClass: 'SS1A', phone: '+234 803 100 0005', teaches: [['Biology', 'senior', ['SS1A', 'SS2A', 'SS3A']], ['Chemistry', 'senior', ['SS1A', 'SS2A']]] },
   { name: 'Mrs. Ngozi Nwosu', username: 'ngozi.nwosu', staffNo: 'STF/006', designation: 'both', formClass: 'SS1B', phone: '+234 803 100 0006', teaches: [['Financial Accounting', 'senior', ['SS1B']], ['Commerce', 'senior', ['SS1B']], ['Economics', 'senior', ['SS1B']]] },
   { name: 'Mr. Samuel Johnson', username: 'samuel.johnson', staffNo: 'STF/007', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0007', teaches: [['Physics', 'senior', ['SS1A', 'SS2A', 'SS3A']], ['Mathematics', 'senior', ['SS2A', 'SS3A']]] },
   { name: 'Mrs. Fatima Yusuf', username: 'fatima.yusuf', staffNo: 'STF/008', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0008', teaches: [['English Language', 'senior', ['SS1A', 'SS1B', 'SS2A', 'SS3A']], ['Literature in English', 'senior', ['SS1B']]] },
-  { name: 'Mr. Peter Okonkwo', username: 'peter.okonkwo', staffNo: 'STF/009', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0009', teaches: [['Computer Studies (ICT)', 'junior', ['JSS1A', 'JSS1B', 'JSS2A', 'JSS3A']], ['Computer Science', 'senior', ['SS1A', 'SS2A', 'SS3A']]] },
-  { name: 'Mrs. Blessing Ade', username: 'blessing.ade', staffNo: 'STF/010', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0010', teaches: [['Christian Religious Studies', 'junior', ['JSS1A', 'JSS1B', 'JSS2A', 'JSS3A']], ['Christian Religious Studies', 'senior', ['SS1A', 'SS1B', 'SS2A', 'SS3A']]] },
+  { name: 'Mr. Peter Okonkwo', username: 'peter.okonkwo', staffNo: 'STF/009', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0009', teaches: [['Digital Technology', 'junior', ['JSS1A', 'JSS1B', 'JSS2A', 'JSS3A']], ['Computer Science', 'senior', ['SS1A', 'SS2A', 'SS3A']]] },
+  { name: 'Mrs. Blessing Ade', username: 'blessing.ade', staffNo: 'STF/010', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0010', teaches: [['Religious Knowledge', 'junior', ['JSS1A', 'JSS1B', 'JSS2A', 'JSS3A']], ['Christian Religious Studies', 'senior', ['SS1A', 'SS1B', 'SS2A', 'SS3A']]] },
 ];
 
 const MALE = ['Chinedu', 'Emeka', 'Tunde', 'Segun', 'Musa', 'Ibrahim', 'Yakubu', 'Kelechi', 'Obinna', 'Femi', 'Dapo', 'Uche', 'Bashir', 'Ifeanyi', 'Adewale', 'Gbenga', 'Kunle', 'Chidi', 'Nnamdi', 'Suleiman'];
