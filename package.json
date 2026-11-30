@@ -1,0 +1,16 @@
+{
+  "name": "school-result-management-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nigerian (NERDC-aligned) School Result Management System with Admin, Teacher (form & subject) and Parent portals.",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node src/seed.js",
+    "reseed": "node src/seed.js --force"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
