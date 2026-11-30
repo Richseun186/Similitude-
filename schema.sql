@@ -156,6 +156,14 @@ CREATE TABLE IF NOT EXISTS sessions (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- Failed-login tracking for brute-force protection (keyed by username).
+CREATE TABLE IF NOT EXISTS login_attempts (
+  key           TEXT PRIMARY KEY,
+  attempts      INTEGER NOT NULL DEFAULT 0,
+  window_start  TEXT NOT NULL,
+  blocked_until TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_results_lookup ON results(student_id, session, term);
 CREATE INDEX IF NOT EXISTS idx_results_class ON results(class_id, session, term);
 CREATE INDEX IF NOT EXISTS idx_students_class ON students(class_id);

@@ -70,6 +70,25 @@ export default {
         }
 
         const body = await readJson(request);
+
+        // Brute-force protection: throttle repeated login attempts (per username).
+        if (handlerName === 'login' && env.LOGIN_RATE_LIMITER) {
+          const key = String((body && body.username) || '').trim().toLowerCase() || 'anonymous';
+          const { success } = await env.LOGIN_RATE_LIMITER.limit({ key });
+          if (!success) {
+            return json(429, { error: 'Too many login attempts. Please wait a minute and try again.' });
+          }
+        }
+
+        // Force a password change: accounts flagged must_change_password may only
+        // reach the endpoints needed to inspect themselves, log out, or change it.
+        if (user && user.must_change_password) {
+          const allowed = ['me', 'changePassword', 'logout'];
+          if (!allowed.includes(handlerName)) {
+            return json(403, { error: 'You must change your password before continuing.', mustChangePassword: true });
+          }
+        }
+
         try {
           return await handlers[handlerName]({ env, params, query, body, user, token });
         } catch (err) {

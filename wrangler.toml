@@ -33,5 +33,14 @@ binding = "DB"
 database_name = "school-result-system"
 database_id = "3c22548e-7c14-497d-9e82-3a1b64fa9d54"
 
+# Edge-layer brute-force protection for the login endpoint (Cloudflare Rate
+# Limiting API). Approximate and enforced per Cloudflare location, so it is a
+# best-effort first line of defence; the authoritative per-username lockout is
+# implemented in D1 (see src/auth.js + the login_attempts table).
+[[ratelimits]]
+name = "LOGIN_RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
 # Secrets (SEED_TOKEN) are configured with `wrangler secret put SEED_TOKEN`.
 # For local `wrangler dev` only, put SEED_TOKEN in a .dev.vars file.

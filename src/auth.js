@@ -4,6 +4,12 @@ import crypto from 'node:crypto';
 
 const SESSION_HOURS = 12;
 
+// Brute-force protection: after LOGIN_MAX_FAILURES failed attempts for a given
+// username within LOGIN_WINDOW_MS, that username is locked for LOGIN_LOCK_MS.
+const LOGIN_MAX_FAILURES = 10;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_LOCK_MS = 15 * 60 * 1000;
+
 /** Hash a plaintext password using scrypt. Format: scrypt$<salt>$<hash> */
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -46,7 +52,7 @@ async function getUserByToken(env, token) {
     return null;
   }
   const user = await env.DB.prepare(
-    'SELECT id, username, role, name, email, phone, active FROM users WHERE id = ?'
+    'SELECT id, username, role, name, email, phone, active, must_change_password FROM users WHERE id = ?'
   )
     .bind(session.user_id)
     .first();
@@ -66,6 +72,52 @@ function tokenFromRequest(request) {
   return null;
 }
 
+/** Seconds left on an active lockout for this key, or 0 when not locked. */
+async function loginLockSeconds(env, key) {
+  const row = await env.DB.prepare('SELECT blocked_until FROM login_attempts WHERE key = ?')
+    .bind(key)
+    .first();
+  if (!row || !row.blocked_until) return 0;
+  const remaining = new Date(row.blocked_until).getTime() - Date.now();
+  return remaining > 0 ? Math.ceil(remaining / 1000) : 0;
+}
+
+/** Record a failed login. Returns the lockout length (seconds) once tripped, else 0. */
+async function recordLoginFailure(env, key) {
+  const now = Date.now();
+  const row = await env.DB.prepare('SELECT attempts, window_start FROM login_attempts WHERE key = ?')
+    .bind(key)
+    .first();
+
+  // Reset the counter when the previous failure was outside the window.
+  const inWindow = row && new Date(row.window_start).getTime() > now - LOGIN_WINDOW_MS;
+  let attempts = inWindow ? row.attempts + 1 : 1;
+  let blockedUntil = null;
+  let lockSeconds = 0;
+  if (attempts >= LOGIN_MAX_FAILURES) {
+    blockedUntil = new Date(now + LOGIN_LOCK_MS).toISOString();
+    lockSeconds = Math.ceil(LOGIN_LOCK_MS / 1000);
+    attempts = 0; // the lock, not the counter, is now in effect
+  }
+
+  await env.DB.prepare(
+    `INSERT INTO login_attempts (key, attempts, window_start, blocked_until) VALUES (?, ?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET
+       attempts = excluded.attempts,
+       window_start = excluded.window_start,
+       blocked_until = excluded.blocked_until`
+  )
+    .bind(key, attempts, new Date(now).toISOString(), blockedUntil)
+    .run();
+
+  return lockSeconds;
+}
+
+/** Clear failure history for a key (called after a successful login). */
+async function clearLoginFailures(env, key) {
+  await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(key).run();
+}
+
 export {
   hashPassword,
   verifyPassword,
@@ -73,5 +125,9 @@ export {
   getUserByToken,
   destroySession,
   tokenFromRequest,
+  loginLockSeconds,
+  recordLoginFailure,
+  clearLoginFailures,
   SESSION_HOURS,
+  LOGIN_MAX_FAILURES,
 };

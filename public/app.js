@@ -303,7 +303,9 @@ function renderApp() {
 
   state.view = state.view && nav.some((n) => n.id === state.view) ? state.view : nav[0].id;
   if (state.user.mustChangePassword) {
-    toast('Please change your default password from the “Password” button.', 'info');
+    toast('Please set a new password to continue.', 'info');
+    forcedPasswordChange();
+    return;
   }
   renderView();
 }
@@ -328,6 +330,50 @@ function changePasswordModal() {
       closeModal(); toast('Password updated successfully.', 'success');
     },
   });
+}
+
+/* Non-dismissable prompt shown when the account still uses a default password.
+   The server blocks every other endpoint until must_change_password is cleared. */
+function forcedPasswordChange() {
+  const root = $('#modal-root');
+  root.style.display = 'block';
+  root.innerHTML = `
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-head"><h3>Set a new password</h3></div>
+        <form class="modal-body" id="modal-form">
+          <p style="margin:0 0 14px">For your security, please replace the default password before using the portal.</p>
+          <div class="field"><label>Current password</label><input name="currentPassword" type="password" required></div>
+          <div class="field"><label>New password</label><input name="newPassword" type="password" minlength="6" required></div>
+          <div class="field"><label>Confirm new password</label><input name="confirmPassword" type="password" minlength="6" required></div>
+        </form>
+        <div class="modal-foot">
+          <button class="btn ghost" id="forced-logout" type="button">Log out</button>
+          <button class="btn primary" id="modal-submit" type="button">Update password</button>
+        </div>
+      </div>
+    </div>`;
+  const form = $('#modal-form');
+  const doSubmit = async () => {
+    if (!form.reportValidity()) return;
+    const d = Object.fromEntries(new FormData(form).entries());
+    if (d.newPassword !== d.confirmPassword) return toast('New passwords do not match.', 'error');
+    const btn = $('#modal-submit');
+    btn.disabled = true; btn.textContent = 'Updating…';
+    try {
+      await api('/api/auth/change-password', { method: 'POST', body: { currentPassword: d.currentPassword, newPassword: d.newPassword } });
+      state.user.mustChangePassword = false;
+      closeModal();
+      toast('Password updated. Welcome!', 'success');
+      renderView();
+    } catch (e) {
+      toast(e.message, 'error');
+      btn.disabled = false; btn.textContent = 'Update password';
+    }
+  };
+  $('#forced-logout').onclick = logout;
+  $('#modal-submit').onclick = doSubmit;
+  form.onsubmit = (e) => { e.preventDefault(); doSubmit(); };
 }
 
 /* ------------------------------- views router ---------------------------- */

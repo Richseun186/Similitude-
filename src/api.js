@@ -1,7 +1,15 @@
 'use strict';
 
 import { getSetting, setSetting } from './db.js';
-import { hashPassword, verifyPassword, createSession, destroySession } from './auth.js';
+import {
+  hashPassword,
+  verifyPassword,
+  createSession,
+  destroySession,
+  loginLockSeconds,
+  recordLoginFailure,
+  clearLoginFailures,
+} from './auth.js';
 import { computeResult, gradeFor, assignPositions, GRADE_BANDS, SCORE_MAX } from './grading.js';
 
 // ---------------------------------------------------------------------------
@@ -189,8 +197,20 @@ const handlers = {};
 handlers.login = async ({ env, body }) => {
   const { username, password, role } = body || {};
   if (!username || !password) return json(400, { error: 'Username and password are required.' });
+  const loginKey = String(username).trim().toLowerCase();
+
+  // Reject while the account is locked out from repeated failures.
+  const lockedFor = await loginLockSeconds(env, loginKey);
+  if (lockedFor) {
+    return json(429, { error: `Too many failed attempts. Please try again in ${Math.ceil(lockedFor / 60)} minute(s).` });
+  }
+
   const user = await env.DB.prepare('SELECT * FROM users WHERE username = ?').bind(String(username).trim()).first();
   if (!user || !verifyPassword(password, user.password_hash)) {
+    const lockSeconds = await recordLoginFailure(env, loginKey);
+    if (lockSeconds) {
+      return json(429, { error: `Too many failed attempts. Please try again in ${Math.ceil(lockSeconds / 60)} minute(s).` });
+    }
     return json(401, { error: 'Invalid credentials. Please check and try again.' });
   }
   if (role && user.role !== role) {
@@ -198,6 +218,7 @@ handlers.login = async ({ env, body }) => {
   }
   if (!user.active) return json(403, { error: 'This account has been deactivated.' });
 
+  await clearLoginFailures(env, loginKey);
   const token = await createSession(env, user.id, user.role);
   const meta = {};
   if (user.role === 'teacher') {
@@ -252,7 +273,18 @@ handlers.me = async ({ env, user }) => {
         .all()
     ).results;
   }
-  return json(200, { user, meta });
+  return json(200, {
+    user: {
+      id: user.id,
+      username: user.username,
+      role: user.role,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      mustChangePassword: !!user.must_change_password,
+    },
+    meta,
+  });
 };
 
 handlers.changePassword = async ({ env, body, user }) => {
