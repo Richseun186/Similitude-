@@ -115,6 +115,7 @@ const CLASSES = [
   { name: 'JSS3A', level: 'JSS3', stage: 'junior', section: 'A', stream: null },
   { name: 'SS1A', level: 'SS1', stage: 'senior', section: 'A', stream: 'Science' },
   { name: 'SS1B', level: 'SS1', stage: 'senior', section: 'B', stream: 'Commercial' },
+  { name: 'SS1C', level: 'SS1', stage: 'senior', section: 'C', stream: 'Arts' },
   { name: 'SS2A', level: 'SS2', stage: 'senior', section: 'A', stream: 'Science' },
   { name: 'SS3A', level: 'SS3', stage: 'senior', section: 'A', stream: 'Science' },
 ];
@@ -130,6 +131,7 @@ const TEACHERS = [
   { name: 'Mrs. Fatima Yusuf', username: 'fatima.yusuf', staffNo: 'STF/008', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0008', teaches: [['English Language', 'senior', ['SS1A', 'SS1B', 'SS2A', 'SS3A']]] },
   { name: 'Mr. Peter Okonkwo', username: 'peter.okonkwo', staffNo: 'STF/009', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0009', teaches: [['Digital Technology', 'junior', ['JSS1A', 'JSS1B', 'JSS2A', 'JSS3A']], ['Digital Technology', 'senior', ['SS1A', 'SS2A', 'SS3A']]] },
   { name: 'Mrs. Blessing Ade', username: 'blessing.ade', staffNo: 'STF/010', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0010', teaches: [['Religious Knowledge', 'junior', ['JSS1A', 'JSS1B', 'JSS2A', 'JSS3A']], ['Citizenship and Heritage Studies', 'senior', ['SS1A', 'SS1B', 'SS2A', 'SS3A']]] },
+  { name: 'Mr. Ahmed Lawal', username: 'ahmed.lawal', staffNo: 'STF/011', designation: 'both', formClass: 'SS1C', phone: '+234 803 100 0011', teaches: [['Government', 'senior', ['SS1C']], ['Literature in English', 'senior', ['SS1C']]] },
 ];
 
 const MALE = ['Chinedu', 'Emeka', 'Tunde', 'Segun', 'Musa', 'Ibrahim', 'Yakubu', 'Kelechi', 'Obinna', 'Femi', 'Dapo', 'Uche', 'Bashir', 'Ifeanyi', 'Adewale', 'Gbenga', 'Kunle', 'Chidi', 'Nnamdi', 'Suleiman'];
