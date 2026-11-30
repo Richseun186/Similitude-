@@ -7,6 +7,11 @@ data/*.db-journal
 data/*.db-wal
 data/*.db-shm
 
+# Cloudflare / Wrangler
+.wrangler/
+.dev.vars
+worker-configuration.d.ts
+
 # Logs & temp files
 *.log
 npm-debug.log*

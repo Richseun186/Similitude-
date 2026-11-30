@@ -1,7 +1,6 @@
 'use strict';
 
-const crypto = require('node:crypto');
-const { db } = require('./db');
+import crypto from 'node:crypto';
 
 const SESSION_HOURS = 12;
 
@@ -24,46 +23,50 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(candidate, expected);
 }
 
-/** Create a session token for a user and persist it. */
-function createSession(userId, role) {
+/** Create a session token for a user and persist it in D1. */
+async function createSession(env, userId, role) {
   const token = crypto.randomBytes(32).toString('hex');
   const now = new Date();
   const expires = new Date(now.getTime() + SESSION_HOURS * 60 * 60 * 1000);
-  db.prepare(
+  await env.DB.prepare(
     'INSERT INTO sessions (token, user_id, role, created_at, expires_at) VALUES (?, ?, ?, ?, ?)'
-  ).run(token, userId, role, now.toISOString(), expires.toISOString());
+  )
+    .bind(token, userId, role, now.toISOString(), expires.toISOString())
+    .run();
   return token;
 }
 
 /** Resolve a token to the current user (or null when missing/expired). */
-function getUserByToken(token) {
+async function getUserByToken(env, token) {
   if (!token) return null;
-  const session = db.prepare('SELECT * FROM sessions WHERE token = ?').get(token);
+  const session = await env.DB.prepare('SELECT * FROM sessions WHERE token = ?').bind(token).first();
   if (!session) return null;
   if (new Date(session.expires_at) < new Date()) {
-    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
     return null;
   }
-  const user = db
-    .prepare('SELECT id, username, role, name, email, phone, active FROM users WHERE id = ?')
-    .get(session.user_id);
+  const user = await env.DB.prepare(
+    'SELECT id, username, role, name, email, phone, active FROM users WHERE id = ?'
+  )
+    .bind(session.user_id)
+    .first();
   if (!user || !user.active) return null;
   return user;
 }
 
-function destroySession(token) {
+async function destroySession(env, token) {
   if (!token) return;
-  db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
 }
 
-/** Extract a bearer token from an incoming request. */
-function tokenFromRequest(req) {
-  const header = req.headers['authorization'] || '';
+/** Extract a bearer token from an incoming Fetch API request. */
+function tokenFromRequest(request) {
+  const header = request.headers.get('authorization') || '';
   if (header.toLowerCase().startsWith('bearer ')) return header.slice(7).trim();
   return null;
 }
 
-module.exports = {
+export {
   hashPassword,
   verifyPassword,
   createSession,

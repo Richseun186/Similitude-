@@ -1,0 +1,37 @@
+# ---------------------------------------------------------------------------
+# Cloudflare Workers configuration
+#
+# First-time setup:
+#   1. npx wrangler d1 create school-result-system
+#        -> copy the "database_id" it prints into the block below
+#   2. npx wrangler d1 execute school-result-system --remote --file=./schema.sql
+#   3. npx wrangler secret put SEED_TOKEN           # a random string you choose
+#   4. npx wrangler deploy
+#   5. curl -X POST "https://<your-worker>.workers.dev/api/dev/seed" \
+#        -H "x-seed-token: <the SEED_TOKEN you set>"
+#
+# Local development:
+#   echo 'SEED_TOKEN="dev-seed"' > .dev.vars
+#   npx wrangler d1 execute school-result-system --local --file=./schema.sql
+#   npx wrangler dev            # then POST /api/dev/seed with the token
+# ---------------------------------------------------------------------------
+name = "school-result-system"
+main = "worker.js"
+compatibility_date = "2025-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+# Static single-page app. Requests to /api/* run the Worker first; every other
+# path is served straight from the edge, falling back to index.html (SPA).
+[assets]
+directory = "./public/"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "school-result-system"
+database_id = "9aefbf3a-38b1-42ee-aa5a-6791564f9d3d"
+
+# Secrets (SEED_TOKEN) are configured with `wrangler secret put SEED_TOKEN`.
+# For local `wrangler dev` only, put SEED_TOKEN in a .dev.vars file.

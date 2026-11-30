@@ -2,15 +2,21 @@
   "name": "school-result-management-system",
   "version": "1.0.0",
   "private": true,
-  "description": "Nigerian (NERDC-aligned) School Result Management System with Admin, Teacher (form & subject) and Parent portals.",
-  "type": "commonjs",
-  "main": "server.js",
+  "description": "Nigerian (NERDC-aligned) School Result Management System with Admin, Teacher (form & subject) and Parent portals. Runs on Cloudflare Workers + D1.",
+  "type": "module",
+  "main": "worker.js",
   "scripts": {
-    "start": "node server.js",
-    "seed": "node src/seed.js",
-    "reseed": "node src/seed.js --force"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create school-result-system",
+    "db:schema:local": "wrangler d1 execute school-result-system --local --file=./schema.sql",
+    "db:schema:remote": "wrangler d1 execute school-result-system --remote --file=./schema.sql",
+    "cf-typegen": "wrangler types"
   },
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
   }
 }

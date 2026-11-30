@@ -57,4 +57,4 @@ function assignPositions(rows) {
   return sorted;
 }
 
-module.exports = { GRADE_BANDS, SCORE_MAX, gradeFor, computeResult, assignPositions, clampScore };
+export { GRADE_BANDS, SCORE_MAX, gradeFor, computeResult, assignPositions, clampScore };

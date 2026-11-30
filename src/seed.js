@@ -1,49 +1,34 @@
 'use strict';
 
 /**
- * Seeds the school result management database with:
+ * Seeds the Cloudflare D1 database with:
  *  - NERDC-aligned Nigerian subjects (Primary, Junior & Senior Secondary)
  *  - Staff accounts (admin, form teachers, subject teachers)
  *  - Classes, students, subject allocations
  *  - Parent portal accounts (username = student admission number)
  *  - Sample results for two terms + attendance & comments
  *
- * Run: node src/seed.js            (skips if already seeded)
- *      node src/seed.js --force    (wipes and reseeds)
+ * Exposed through the Worker at POST /api/dev/seed (guarded by the SEED_TOKEN
+ * secret). Rows are given explicit ids and inserted in dependency order so the
+ * whole seed can be flushed in chunked `env.DB.batch()` calls.
  */
 
-const { db, setSetting } = require('./db');
-const { hashPassword } = require('./auth');
-const { computeResult } = require('./grading');
+import { setSetting } from './db.js';
+import { hashPassword } from './auth.js';
+import { computeResult } from './grading.js';
 
-const FORCE = process.argv.includes('--force');
-
-const already = db.prepare("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1").get();
-if (already && !FORCE) {
-  console.log('Database already seeded. Run with --force to wipe and reseed.');
-  process.exit(0);
-}
-
-// ---------------------------------------------------------------------------
-// Reset
-// ---------------------------------------------------------------------------
-db.exec('PRAGMA foreign_keys = OFF;');
-for (const t of [
+const TABLES = [
   'results', 'report_meta', 'class_publish', 'teacher_subjects', 'class_subjects',
   'parent_students', 'students', 'classes', 'staff', 'subjects', 'sessions', 'users', 'settings',
-]) {
-  db.exec(`DELETE FROM ${t};`);
-}
-try { db.exec("DELETE FROM sqlite_sequence;"); } catch { /* ignore */ }
-db.exec('PRAGMA foreign_keys = ON;');
+];
 
-// ---------------------------------------------------------------------------
-// Deterministic RNG so the demo data is reproducible
-// ---------------------------------------------------------------------------
-let _seed = 20251201;
-const rand = () => { _seed = (_seed * 1103515245 + 12345) & 0x7fffffff; return _seed / 0x7fffffff; };
-const randInt = (a, b) => a + Math.floor(rand() * (b - a + 1));
-const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+/** D1 caps how much work a single batch can carry; keep chunks modest. */
+async function flush(DB, stmts, size = 50) {
+  for (let i = 0; i < stmts.length; i += size) {
+    const slice = stmts.slice(i, i + size);
+    if (slice.length) await DB.batch(slice);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // NERDC subject catalogue
@@ -133,21 +118,6 @@ const SENIOR_SUBJECTS = [
   ['GSM and Phone Repairs', 'GSM', 'elective', 'vocational'],
 ];
 
-const insertSubject = db.prepare(
-  'INSERT INTO subjects (name, code, stage, category, stream) VALUES (?, ?, ?, ?, ?)'
-);
-const subjectId = {}; // `${name}::${stage}` -> id
-function addSubjects(rows, stage, source) {
-  for (const [name, code, category, stream] of rows) {
-    const info = insertSubject.run(name, code, stage, category, stream);
-    subjectId[`${name}::${stage}`] = Number(info.lastInsertRowid);
-    if (source) source.set(name, code);
-  }
-}
-addSubjects(PRIMARY_SUBJECTS, 'primary');
-addSubjects(JUNIOR_SUBJECTS, 'junior');
-addSubjects(SENIOR_SUBJECTS, 'senior');
-
 // ---------------------------------------------------------------------------
 // Which subjects are offered by each class
 // ---------------------------------------------------------------------------
@@ -166,41 +136,6 @@ const SENIOR_STREAM_ELECTIVES = {
   Arts: ['Literature in English', 'Government', 'History', 'Geography', 'Economics', 'Christian Religious Studies', 'French', 'Fine Arts', 'Music'],
 };
 
-function subjectsForClass(cls) {
-  const names = new Set(STAGE_CORE[cls.stage]);
-  if (cls.stage === 'senior') {
-    for (const n of SENIOR_STREAM_ELECTIVES[cls.stream] || []) names.add(n);
-  } else {
-    for (const n of STAGE_ELECTIVES[cls.stage] || []) names.add(n);
-  }
-  return [...names]
-    .map((n) => subjectId[`${n}::${cls.stage}`])
-    .filter(Boolean);
-}
-
-// ---------------------------------------------------------------------------
-// Users / staff helpers
-// ---------------------------------------------------------------------------
-const insertUser = db.prepare(
-  `INSERT INTO users (username, password_hash, role, name, email, phone, must_change_password)
-   VALUES (?, ?, ?, ?, ?, ?, ?)`
-);
-
-function createUser({ username, password, role, name, email = null, phone = null, mustChange = 0 }) {
-  return Number(insertUser.run(username, hashPassword(password), role, name, email, phone, mustChange).lastInsertRowid);
-}
-
-// Admin ---------------------------------------------------------------------
-createUser({
-  username: 'admin',
-  password: 'admin123',
-  role: 'admin',
-  name: 'Mrs. Folake Adeniyi (Principal)',
-  email: 'principal@unitymodelcollege.ng',
-  phone: '+234 803 000 0001',
-});
-
-// Classes --------------------------------------------------------------------
 const CLASSES = [
   { name: 'JSS1A', level: 'JSS1', stage: 'junior', section: 'A', stream: null },
   { name: 'JSS1B', level: 'JSS1', stage: 'junior', section: 'B', stream: null },
@@ -211,16 +146,7 @@ const CLASSES = [
   { name: 'SS2A', level: 'SS2', stage: 'senior', section: 'A', stream: 'Science' },
   { name: 'SS3A', level: 'SS3', stage: 'senior', section: 'A', stream: 'Science' },
 ];
-const insertClass = db.prepare(
-  'INSERT INTO classes (name, level, stage, section, stream, form_teacher_id) VALUES (?, ?, ?, ?, ?, ?)'
-);
-const classId = {};
-for (const c of CLASSES) {
-  classId[c.name] = Number(insertClass.run(c.name, c.level, c.stage, c.section, c.stream, null).lastInsertRowid);
-}
 
-// Staff ----------------------------------------------------------------------
-const insertStaff = db.prepare('INSERT INTO staff (user_id, staff_no, designation) VALUES (?, ?, ?)');
 const TEACHERS = [
   { name: 'Mrs. Adaeze Okafor', username: 'adaeze.okafor', staffNo: 'STF/001', designation: 'both', formClass: 'JSS1A', phone: '+234 803 100 0001', teaches: [['Mathematics', 'junior', ['JSS1A', 'JSS1B']], ['Basic Science', 'junior', ['JSS1A']]] },
   { name: 'Mr. Ibrahim Bello', username: 'ibrahim.bello', staffNo: 'STF/002', designation: 'both', formClass: 'JSS1B', phone: '+234 803 100 0002', teaches: [['English Studies', 'junior', ['JSS1A', 'JSS1B']], ['Social Studies', 'junior', ['JSS1B']]] },
@@ -234,167 +160,294 @@ const TEACHERS = [
   { name: 'Mrs. Blessing Ade', username: 'blessing.ade', staffNo: 'STF/010', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0010', teaches: [['Christian Religious Studies', 'junior', ['JSS1A', 'JSS1B', 'JSS2A', 'JSS3A']], ['Christian Religious Studies', 'senior', ['SS1A', 'SS1B', 'SS2A', 'SS3A']]] },
 ];
 
-const insertAssignment = db.prepare(
-  'INSERT OR IGNORE INTO teacher_subjects (staff_id, subject_id, class_id) VALUES (?, ?, ?)'
-);
-const staffId = {};
-for (const t of TEACHERS) {
-  const userId = createUser({
-    username: t.username,
-    password: 'teacher123',
-    role: 'teacher',
-    name: t.name,
-    email: `${t.username}@unitymodelcollege.ng`,
-    phone: t.phone,
-  });
-  const sid = Number(insertStaff.run(userId, t.staffNo, t.designation).lastInsertRowid);
-  staffId[t.username] = sid;
-  if (t.formClass) {
-    db.prepare('UPDATE classes SET form_teacher_id = ? WHERE id = ?').run(sid, classId[t.formClass]);
-  }
-  for (const [subj, stage, classes] of t.teaches) {
-    const subjId = subjectId[`${subj}::${stage}`];
-    if (!subjId) continue;
-    for (const cn of classes) insertAssignment.run(sid, subjId, classId[cn]);
-  }
-}
-
-// Class subject allocation ---------------------------------------------------
-const insertClassSubject = db.prepare('INSERT OR IGNORE INTO class_subjects (class_id, subject_id) VALUES (?, ?)');
-const classSubjectIds = {};
-for (const c of CLASSES) {
-  const ids = subjectsForClass(c);
-  classSubjectIds[c.name] = ids;
-  for (const id of ids) insertClassSubject.run(classId[c.name], id);
-}
-
-// Students + parent portal accounts -----------------------------------------
 const MALE = ['Chinedu', 'Emeka', 'Tunde', 'Segun', 'Musa', 'Ibrahim', 'Yakubu', 'Kelechi', 'Obinna', 'Femi', 'Dapo', 'Uche', 'Bashir', 'Ifeanyi', 'Adewale', 'Gbenga', 'Kunle', 'Chidi', 'Nnamdi', 'Suleiman'];
 const FEMALE = ['Ngozi', 'Adaeze', 'Chioma', 'Amina', 'Fatima', 'Aisha', 'Bukola', 'Funke', 'Yetunde', 'Ifeoma', 'Nkechi', 'Zainab', 'Halima', 'Omolara', 'Temitope', 'Blessing', 'Grace', 'Esther', 'Hauwa', 'Rukayat'];
 const SURNAMES = ['Okafor', 'Bello', 'Adeyemi', 'Eze', 'Balogun', 'Nwosu', 'Johnson', 'Yusuf', 'Okonkwo', 'Ade', 'Musa', 'Ibrahim', 'Obi', 'Ogbonna', 'Lawal', 'Salami', 'Danjuma', 'Umeh', 'Chukwu', 'Ajayi'];
-const RELIGION_NAMES = { CRS: true };
 
-const insertStudent = db.prepare(
-  `INSERT INTO students (admission_no, first_name, last_name, gender, dob, class_id, guardian_name, guardian_phone, guardian_email)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-);
-const insertParentLink = db.prepare('INSERT INTO parent_students (user_id, student_id, relationship) VALUES (?, ?, ?)');
-
-const studentsByClass = {};   // class name -> [studentId]
-const studentRows = [];       // { id, class_name, ability }
-let admissionCounter = 0;
-
-for (const c of CLASSES) {
-  studentsByClass[c.name] = [];
-  for (let i = 0; i < 6; i++) {
-    admissionCounter += 1;
-    const gender = rand() > 0.5 ? 'Male' : 'Female';
-    const first = gender === 'Male' ? pick(MALE) : pick(FEMALE);
-    const surname = pick(SURNAMES);
-    const admissionNo = `UMC/2025/${String(admissionCounter).padStart(3, '0')}`;
-    const guardianName = `${rand() > 0.5 ? 'Mr.' : 'Mrs.'} ${surname}`;
-    const phone = `+234 80${randInt(3, 9)} ${randInt(100, 999)} ${randInt(1000, 9999)}`;
-    const dobYear = c.stage === 'senior' ? randInt(2007, 2010) : randInt(2011, 2015);
-    const dob = `${dobYear}-${String(randInt(1, 12)).padStart(2, '0')}-${String(randInt(1, 28)).padStart(2, '0')}`;
-    const studentId = Number(
-      insertStudent.run(admissionNo, first, surname, gender, dob, classId[c.name], guardianName, phone, `${surname.toLowerCase()}@example.com`).lastInsertRowid
-    );
-    studentsByClass[c.name].push(studentId);
-    studentRows.push({ id: studentId, class_name: c.name, ability: 0.45 + rand() * 0.5 }); // 0.45 - 0.95
-
-    // Parent portal account: username & default password = admission number
-    const parentUserId = createUser({
-      username: admissionNo,
-      password: admissionNo,
-      role: 'parent',
-      name: guardianName,
-      phone,
-      mustChange: 1,
-    });
-    insertParentLink.run(parentUserId, studentId, rand() > 0.5 ? 'Father' : 'Mother');
-  }
-}
-
-// Results --------------------------------------------------------------------
 const CURRENT_SESSION = '2025/2026';
 const PREVIOUS_SESSION = '2024/2025';
 const CURRENT_TERM = 'First Term';
 
-const insertResult = db.prepare(
-  `INSERT INTO results (student_id, subject_id, class_id, session, term, ca1, ca2, exam, total, grade, status)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-);
+/**
+ * Wipe + repopulate the database. Returns a small summary.
+ * @returns {Promise<{ok:boolean, skipped?:boolean, message?:string, counts?:object}>}
+ */
+export async function seedDatabase(env, { force = false } = {}) {
+  const DB = env.DB;
 
-function buildScores(ability) {
-  const ca1 = Math.min(20, Math.round(20 * Math.min(1, Math.max(0.2, ability + (rand() - 0.5) * 0.35))));
-  const ca2 = Math.min(20, Math.round(20 * Math.min(1, Math.max(0.2, ability + (rand() - 0.5) * 0.35))));
-  const exam = Math.min(60, Math.round(60 * Math.min(1, Math.max(0.15, ability + (rand() - 0.5) * 0.3))));
-  return { ca1, ca2, exam };
-}
+  const existing = await DB.prepare("SELECT 1 AS ok FROM users WHERE role = 'admin' LIMIT 1").first();
+  if (existing && !force) {
+    return { ok: false, skipped: true, message: 'Database already seeded. POST with ?force=1 to wipe and reseed.' };
+  }
 
-function seedResultsFor(session, term, publishClasses) {
-  for (const s of studentRows) {
-    const cls = CLASSES.find((c) => c.name === s.class_name);
-    const status = publishClasses.includes(s.class_name) ? 'published' : 'draft';
-    const ability = s.ability * (session === CURRENT_SESSION ? 1 : 0.97);
-    for (const subjId of classSubjectIds[s.class_name]) {
-      const { ca1, ca2, exam } = buildScores(ability);
-      const r = computeResult({ ca1, ca2, exam });
-      insertResult.run(s.id, subjId, classId[s.class_name], session, term, r.ca1, r.ca2, r.exam, r.total, r.grade, status);
+  // Reset -------------------------------------------------------------------
+  for (const t of TABLES) await DB.prepare(`DELETE FROM ${t}`).run();
+  try {
+    await DB.prepare('DELETE FROM sqlite_sequence').run();
+  } catch {
+    /* sqlite_sequence may not exist yet */
+  }
+
+  // Deterministic RNG so the demo data is reproducible -----------------------
+  let _seed = 20251201;
+  const rand = () => { _seed = (_seed * 1103515245 + 12345) & 0x7fffffff; return _seed / 0x7fffffff; };
+  const randInt = (a, b) => a + Math.floor(rand() * (b - a + 1));
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+
+  // Subjects ----------------------------------------------------------------
+  const subjectStmts = [];
+  const subjectId = {}; // `${name}::${stage}` -> id
+  let subjectSeq = 0;
+  const addSubjects = (rows, stage) => {
+    for (const [name, code, category, stream] of rows) {
+      subjectSeq += 1;
+      subjectId[`${name}::${stage}`] = subjectSeq;
+      subjectStmts.push(
+        DB.prepare('INSERT INTO subjects (id, name, code, stage, category, stream) VALUES (?, ?, ?, ?, ?, ?)')
+          .bind(subjectSeq, name, code, stage, category, stream)
+      );
     }
-    // report meta for published classes
-    if (status === 'published') {
-      const total = randInt(115, 125);
-      const present = randInt(108, total);
-      db.prepare(
-        `INSERT INTO report_meta (student_id, class_id, session, term, attendance_present, attendance_total, form_teacher_comment, principal_comment, next_term_begins)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        s.id, classId[s.class_name], session, term, present, total,
-        pick([
-          'An excellent result. Keep up the hard work.',
-          'A good result, but there is still room for improvement.',
-          'A fair performance. More effort is needed in the core subjects.',
-          'An impressive and consistent performance this term.',
-        ]),
-        'Promoted. Keep the flag flying.',
-        session === CURRENT_SESSION ? '5th January, 2026' : null
+  };
+  addSubjects(PRIMARY_SUBJECTS, 'primary');
+  addSubjects(JUNIOR_SUBJECTS, 'junior');
+  addSubjects(SENIOR_SUBJECTS, 'senior');
+  await flush(DB, subjectStmts);
+
+  // Users -------------------------------------------------------------------
+  const userStmts = [];
+  let userSeq = 0;
+  const createUser = ({ username, password, role, name, email = null, phone = null, mustChange = 0 }) => {
+    userSeq += 1;
+    userStmts.push(
+      DB.prepare(
+        `INSERT INTO users (id, username, password_hash, role, name, email, phone, must_change_password)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(userSeq, username, hashPassword(password), role, name, email, phone, mustChange)
+    );
+    return userSeq;
+  };
+
+  createUser({
+    username: 'admin',
+    password: 'admin123',
+    role: 'admin',
+    name: 'Mrs. Folake Adeniyi (Principal)',
+    email: 'principal@unitymodelcollege.ng',
+    phone: '+234 803 000 0001',
+  });
+
+  // Classes -----------------------------------------------------------------
+  const classStmts = [];
+  const classId = {};
+  let classSeq = 0;
+  for (const c of CLASSES) {
+    classSeq += 1;
+    classId[c.name] = classSeq;
+    classStmts.push(
+      DB.prepare('INSERT INTO classes (id, name, level, stage, section, stream, form_teacher_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .bind(classSeq, c.name, c.level, c.stage, c.section, c.stream, null)
+    );
+  }
+
+  // Staff + assignments -----------------------------------------------------
+  const staffStmts = [];
+  const classTeacherStmts = [];
+  const assignmentStmts = [];
+  const staffId = {};
+  let staffSeq = 0;
+  for (const t of TEACHERS) {
+    const userId = createUser({
+      username: t.username,
+      password: 'teacher123',
+      role: 'teacher',
+      name: t.name,
+      email: `${t.username}@unitymodelcollege.ng`,
+      phone: t.phone,
+    });
+    staffSeq += 1;
+    staffId[t.username] = staffSeq;
+    staffStmts.push(
+      DB.prepare('INSERT INTO staff (id, user_id, staff_no, designation) VALUES (?, ?, ?, ?)')
+        .bind(staffSeq, userId, t.staffNo, t.designation)
+    );
+    if (t.formClass) {
+      classTeacherStmts.push(
+        DB.prepare('UPDATE classes SET form_teacher_id = ? WHERE id = ?').bind(staffSeq, classId[t.formClass])
+      );
+    }
+    for (const [subj, stage, classes] of t.teaches) {
+      const subjId = subjectId[`${subj}::${stage}`];
+      if (!subjId) continue;
+      for (const cn of classes) {
+        assignmentStmts.push(
+          DB.prepare('INSERT OR IGNORE INTO teacher_subjects (staff_id, subject_id, class_id) VALUES (?, ?, ?)')
+            .bind(staffSeq, subjId, classId[cn])
+        );
+      }
+    }
+  }
+
+  // Class subject allocation ------------------------------------------------
+  const classSubjectStmts = [];
+  const classSubjectIds = {};
+  const subjectsForClass = (cls) => {
+    const names = new Set(STAGE_CORE[cls.stage]);
+    if (cls.stage === 'senior') {
+      for (const n of SENIOR_STREAM_ELECTIVES[cls.stream] || []) names.add(n);
+    } else {
+      for (const n of STAGE_ELECTIVES[cls.stage] || []) names.add(n);
+    }
+    return [...names].map((n) => subjectId[`${n}::${cls.stage}`]).filter(Boolean);
+  };
+  for (const c of CLASSES) {
+    const ids = subjectsForClass(c);
+    classSubjectIds[c.name] = ids;
+    for (const id of ids) {
+      classSubjectStmts.push(
+        DB.prepare('INSERT OR IGNORE INTO class_subjects (class_id, subject_id) VALUES (?, ?)').bind(classId[c.name], id)
       );
     }
   }
+
+  // Students + parent portal accounts --------------------------------------
+  const studentStmts = [];
+  const parentLinkStmts = [];
+  const studentsByClass = {};
+  const studentRows = []; // { id, class_name, ability }
+  let admissionCounter = 0;
+  let studentSeq = 0;
+  for (const c of CLASSES) {
+    studentsByClass[c.name] = [];
+    for (let i = 0; i < 6; i++) {
+      admissionCounter += 1;
+      const gender = rand() > 0.5 ? 'Male' : 'Female';
+      const first = gender === 'Male' ? pick(MALE) : pick(FEMALE);
+      const surname = pick(SURNAMES);
+      const admissionNo = `UMC/2025/${String(admissionCounter).padStart(3, '0')}`;
+      const guardianName = `${rand() > 0.5 ? 'Mr.' : 'Mrs.'} ${surname}`;
+      const phone = `+234 80${randInt(3, 9)} ${randInt(100, 999)} ${randInt(1000, 9999)}`;
+      const dobYear = c.stage === 'senior' ? randInt(2007, 2010) : randInt(2011, 2015);
+      const dob = `${dobYear}-${String(randInt(1, 12)).padStart(2, '0')}-${String(randInt(1, 28)).padStart(2, '0')}`;
+
+      studentSeq += 1;
+      const studentId = studentSeq;
+      studentStmts.push(
+        DB.prepare(
+          `INSERT INTO students (id, admission_no, first_name, last_name, gender, dob, class_id, guardian_name, guardian_phone, guardian_email)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(studentId, admissionNo, first, surname, gender, dob, classId[c.name], guardianName, phone, `${surname.toLowerCase()}@example.com`)
+      );
+      studentsByClass[c.name].push(studentId);
+      studentRows.push({ id: studentId, class_name: c.name, ability: 0.45 + rand() * 0.5 });
+
+      // Parent portal account: username & default password = admission number
+      const parentUserId = createUser({
+        username: admissionNo,
+        password: admissionNo,
+        role: 'parent',
+        name: guardianName,
+        phone,
+        mustChange: 1,
+      });
+      parentLinkStmts.push(
+        DB.prepare('INSERT INTO parent_students (user_id, student_id, relationship) VALUES (?, ?, ?)')
+          .bind(parentUserId, studentId, rand() > 0.5 ? 'Father' : 'Mother')
+      );
+    }
+  }
+
+  // Results -----------------------------------------------------------------
+  const resultStmts = [];
+  const reportMetaStmts = [];
+  const buildScores = (ability) => {
+    const ca1 = Math.min(20, Math.round(20 * Math.min(1, Math.max(0.2, ability + (rand() - 0.5) * 0.35))));
+    const ca2 = Math.min(20, Math.round(20 * Math.min(1, Math.max(0.2, ability + (rand() - 0.5) * 0.35))));
+    const exam = Math.min(60, Math.round(60 * Math.min(1, Math.max(0.15, ability + (rand() - 0.5) * 0.3))));
+    return { ca1, ca2, exam };
+  };
+  const seedResultsFor = (session, term, publishClasses) => {
+    for (const s of studentRows) {
+      const status = publishClasses.includes(s.class_name) ? 'published' : 'draft';
+      const ability = s.ability * (session === CURRENT_SESSION ? 1 : 0.97);
+      for (const subjId of classSubjectIds[s.class_name]) {
+        const { ca1, ca2, exam } = buildScores(ability);
+        const r = computeResult({ ca1, ca2, exam });
+        resultStmts.push(
+          DB.prepare(
+            `INSERT INTO results (student_id, subject_id, class_id, session, term, ca1, ca2, exam, total, grade, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).bind(s.id, subjId, classId[s.class_name], session, term, r.ca1, r.ca2, r.exam, r.total, r.grade, status)
+        );
+      }
+      if (status === 'published') {
+        const total = randInt(115, 125);
+        const present = randInt(108, total);
+        reportMetaStmts.push(
+          DB.prepare(
+            `INSERT INTO report_meta (student_id, class_id, session, term, attendance_present, attendance_total, form_teacher_comment, principal_comment, next_term_begins)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).bind(
+            s.id, classId[s.class_name], session, term, present, total,
+            pick([
+              'An excellent result. Keep up the hard work.',
+              'A good result, but there is still room for improvement.',
+              'A fair performance. More effort is needed in the core subjects.',
+              'An impressive and consistent performance this term.',
+            ]),
+            'Promoted. Keep the flag flying.',
+            session === CURRENT_SESSION ? '5th January, 2026' : null
+          )
+        );
+      }
+    }
+  };
+  seedResultsFor(PREVIOUS_SESSION, 'Third Term', CLASSES.map((c) => c.name));
+  seedResultsFor(CURRENT_SESSION, CURRENT_TERM, ['JSS1A', 'SS1A']);
+
+  // Class publish records ---------------------------------------------------
+  const publishStmts = [];
+  for (const c of CLASSES) {
+    publishStmts.push(
+      DB.prepare('INSERT INTO class_publish (class_id, session, term, status) VALUES (?, ?, ?, ?)')
+        .bind(classId[c.name], PREVIOUS_SESSION, 'Third Term', 'published')
+    );
+    publishStmts.push(
+      DB.prepare('INSERT INTO class_publish (class_id, session, term, status) VALUES (?, ?, ?, ?)')
+        .bind(classId[c.name], CURRENT_SESSION, CURRENT_TERM, ['JSS1A', 'SS1A'].includes(c.name) ? 'published' : 'open')
+    );
+  }
+
+  // Flush everything in dependency order ------------------------------------
+  await flush(DB, userStmts);            // 1. users (staff + students reference these)
+  await flush(DB, staffStmts);           // 2. staff
+  await flush(DB, classStmts);           // 3. classes
+  await flush(DB, classTeacherStmts);    // 4. set form teachers
+  await flush(DB, assignmentStmts);      // 5. teacher_subjects
+  await flush(DB, classSubjectStmts);    // 6. class_subjects
+  await flush(DB, studentStmts);         // 7. students
+  await flush(DB, parentLinkStmts);      // 8. parent_students
+  await flush(DB, resultStmts, 40);      // 9. results (largest table)
+  await flush(DB, reportMetaStmts);      // 10. report_meta
+  await flush(DB, publishStmts);         // 11. class_publish
+
+  // Settings ----------------------------------------------------------------
+  await setSetting(env, 'school_name', 'Unity Model College');
+  await setSetting(env, 'school_motto', 'Knowledge, Character and Service');
+  await setSetting(env, 'school_address', 'Plot 12, Education Way, Ikeja, Lagos State, Nigeria');
+  await setSetting(env, 'session', CURRENT_SESSION);
+  await setSetting(env, 'term', CURRENT_TERM);
+  await setSetting(env, 'sessions', JSON.stringify(['2023/2024', '2024/2025', '2025/2026']));
+  await setSetting(env, 'terms', JSON.stringify(['First Term', 'Second Term', 'Third Term']));
+
+  return {
+    ok: true,
+    counts: {
+      subjects: subjectSeq,
+      users: userSeq,
+      staff: staffSeq,
+      classes: classSeq,
+      students: studentRows.length,
+      results: resultStmts.length,
+    },
+  };
 }
-
-// Previous session (fully published history)
-seedResultsFor(PREVIOUS_SESSION, 'Third Term', CLASSES.map((c) => c.name));
-// Current session (publish two demo classes so the parent portal has data)
-seedResultsFor(CURRENT_SESSION, CURRENT_TERM, ['JSS1A', 'SS1A']);
-
-// Class publish records ------------------------------------------------------
-const insertPublish = db.prepare(
-  'INSERT INTO class_publish (class_id, session, term, status) VALUES (?, ?, ?, ?)'
-);
-for (const c of CLASSES) {
-  insertPublish.run(classId[c.name], PREVIOUS_SESSION, 'Third Term', 'published');
-  insertPublish.run(classId[c.name], CURRENT_SESSION, CURRENT_TERM, ['JSS1A', 'SS1A'].includes(c.name) ? 'published' : 'open');
-}
-
-// Settings -------------------------------------------------------------------
-setSetting('school_name', 'Unity Model College');
-setSetting('school_motto', 'Knowledge, Character and Service');
-setSetting('school_address', 'Plot 12, Education Way, Ikeja, Lagos State, Nigeria');
-setSetting('session', CURRENT_SESSION);
-setSetting('term', CURRENT_TERM);
-setSetting('sessions', JSON.stringify(['2023/2024', '2024/2025', '2025/2026']));
-setSetting('terms', JSON.stringify(['First Term', 'Second Term', 'Third Term']));
-
-// ---------------------------------------------------------------------------
-console.log('\nSeed complete.');
-console.log('  Classes   :', CLASSES.length);
-console.log('  Students  :', studentRows.length);
-console.log('  Subjects  :', db.prepare('SELECT COUNT(*) AS n FROM subjects').get().n);
-console.log('  Results   :', db.prepare('SELECT COUNT(*) AS n FROM results').get().n);
-console.log('\nDemo logins');
-console.log('  Admin          : admin / admin123');
-console.log('  Teacher        : adaeze.okafor / teacher123   (form teacher JSS1A)');
-console.log('  Subject teacher: samuel.johnson / teacher123');
-console.log('  Parent         : UMC/2025/001 / UMC/2025/001  (username = admission number)\n');
