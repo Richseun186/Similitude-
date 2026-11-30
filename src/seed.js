@@ -66,51 +66,28 @@ const JUNIOR_SUBJECTS = [
 ];
 
 const SENIOR_SUBJECTS = [
+  // General (offered by every senior stream)
   ['English Language', 'ENG', 'core', null],
   ['Mathematics', 'MTH', 'core', null],
-  ['Civic Education', 'CIV', 'core', null],
+  ['Digital Technology', 'DGT', 'core', null],
+  ['History', 'HIS', 'core', null],
+  ['Citizenship and Heritage Studies', 'CHS', 'core', null],
   // Science
   ['Biology', 'BIO', 'elective', 'science'],
+  ['Geography', 'GEO', 'elective', 'science'],
   ['Chemistry', 'CHM', 'elective', 'science'],
   ['Physics', 'PHY', 'elective', 'science'],
   ['Further Mathematics', 'FMT', 'elective', 'science'],
-  ['Agricultural Science', 'AGR', 'elective', 'science'],
-  ['Health Education', 'HED', 'elective', 'science'],
-  ['Computer Science', 'CSC', 'elective', 'science'],
+  // Commercial
+  ['Financial Accounting', 'ACC', 'elective', 'commercial'],
+  ['Commerce', 'COM', 'elective', 'commercial'],
   // Arts / Humanities
   ['Literature in English', 'LIT', 'elective', 'arts'],
   ['Government', 'GOV', 'elective', 'arts'],
-  ['History', 'HIS', 'elective', 'arts'],
-  ['Geography', 'GEO', 'elective', 'arts'],
-  ['Christian Religious Studies', 'CRS', 'elective', 'arts'],
-  ['Islamic Religious Studies', 'IRS', 'elective', 'arts'],
-  ['French', 'FRE', 'elective', 'arts'],
-  ['Nigerian Language', 'NGL', 'elective', 'arts'],
-  ['Fine Arts', 'FAR', 'elective', 'arts'],
-  ['Music', 'MUS', 'elective', 'arts'],
-  // Commercial
-  ['Economics', 'ECO', 'elective', 'commercial'],
-  ['Financial Accounting', 'ACC', 'elective', 'commercial'],
-  ['Commerce', 'COM', 'elective', 'commercial'],
-  ['Office Practice', 'OFP', 'elective', 'commercial'],
-  ['Marketing', 'MKT', 'elective', 'commercial'],
-  ['Book Keeping', 'BKP', 'elective', 'commercial'],
-  ['Insurance', 'INS', 'elective', 'commercial'],
-  ['Store Management', 'STM', 'elective', 'commercial'],
-  // Technical / Vocational / Trade (Entrepreneurship)
-  ['Technical Drawing', 'TDR', 'elective', 'vocational'],
-  ['Data Processing', 'DPS', 'elective', 'vocational'],
-  ['Woodwork', 'WOD', 'elective', 'vocational'],
-  ['Metalwork', 'MET', 'elective', 'vocational'],
-  ['Auto Mechanics', 'AUM', 'elective', 'vocational'],
-  ['Building Construction', 'BUC', 'elective', 'vocational'],
-  ['Electronics', 'ELX', 'elective', 'vocational'],
-  ['Home Management', 'HOM', 'elective', 'vocational'],
-  ['Food and Nutrition', 'FNT', 'elective', 'vocational'],
-  ['Clothing and Textiles', 'CLT', 'elective', 'vocational'],
-  ['Cosmetology', 'COS', 'elective', 'vocational'],
-  ['Catering and Confectionery', 'CAT', 'elective', 'vocational'],
-  ['GSM and Phone Repairs', 'GSM', 'elective', 'vocational'],
+  // Shared across streams
+  ['Economics', 'ECO', 'elective', null],
+  // Elective
+  ['Horticulture', 'HRT', 'elective', null],
 ];
 
 // ---------------------------------------------------------------------------
@@ -119,16 +96,16 @@ const SENIOR_SUBJECTS = [
 const STAGE_CORE = {
   primary: ['English Studies', 'Mathematics', 'Basic Science and Technology', 'National Values Education', 'Cultural and Creative Arts', 'Nigerian Language', 'Pre-Vocational Studies', 'Physical and Health Education', 'Computer Studies (ICT)', 'Christian Religious Studies'],
   junior: ['English Studies', 'Mathematics', 'Intermediate Science', 'Citizenship and Heritage Studies', 'Pre-Vocational Studies', 'Business Studies', 'Digital Technology', 'Physical and Health Education', 'Cultural and Creative Arts', 'History', 'Religious Knowledge'],
-  senior: ['English Language', 'Mathematics', 'Civic Education'],
+  senior: ['English Language', 'Mathematics', 'Digital Technology', 'History', 'Citizenship and Heritage Studies'],
 };
 const STAGE_ELECTIVES = {
   primary: ['Islamic Religious Studies', 'French', 'Arabic'],
   junior: ['French'],
 };
 const SENIOR_STREAM_ELECTIVES = {
-  Science: ['Biology', 'Chemistry', 'Physics', 'Further Mathematics', 'Agricultural Science', 'Computer Science', 'Data Processing', 'Health Education', 'Technical Drawing'],
-  Commercial: ['Financial Accounting', 'Commerce', 'Economics', 'Government', 'Office Practice', 'Marketing', 'Book Keeping', 'Insurance', 'Data Processing'],
-  Arts: ['Literature in English', 'Government', 'History', 'Geography', 'Economics', 'Christian Religious Studies', 'French', 'Fine Arts', 'Music'],
+  Science: ['Biology', 'Geography', 'Chemistry', 'Physics', 'Further Mathematics', 'Horticulture'],
+  Commercial: ['Financial Accounting', 'Commerce', 'Economics', 'Horticulture'],
+  Arts: ['Literature in English', 'Government', 'Economics', 'Horticulture'],
 };
 
 const CLASSES = [
@@ -150,9 +127,9 @@ const TEACHERS = [
   { name: 'Mr. Tunde Balogun', username: 'tunde.balogun', staffNo: 'STF/005', designation: 'both', formClass: 'SS1A', phone: '+234 803 100 0005', teaches: [['Biology', 'senior', ['SS1A', 'SS2A', 'SS3A']], ['Chemistry', 'senior', ['SS1A', 'SS2A']]] },
   { name: 'Mrs. Ngozi Nwosu', username: 'ngozi.nwosu', staffNo: 'STF/006', designation: 'both', formClass: 'SS1B', phone: '+234 803 100 0006', teaches: [['Financial Accounting', 'senior', ['SS1B']], ['Commerce', 'senior', ['SS1B']], ['Economics', 'senior', ['SS1B']]] },
   { name: 'Mr. Samuel Johnson', username: 'samuel.johnson', staffNo: 'STF/007', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0007', teaches: [['Physics', 'senior', ['SS1A', 'SS2A', 'SS3A']], ['Mathematics', 'senior', ['SS2A', 'SS3A']]] },
-  { name: 'Mrs. Fatima Yusuf', username: 'fatima.yusuf', staffNo: 'STF/008', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0008', teaches: [['English Language', 'senior', ['SS1A', 'SS1B', 'SS2A', 'SS3A']], ['Literature in English', 'senior', ['SS1B']]] },
-  { name: 'Mr. Peter Okonkwo', username: 'peter.okonkwo', staffNo: 'STF/009', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0009', teaches: [['Digital Technology', 'junior', ['JSS1A', 'JSS1B', 'JSS2A', 'JSS3A']], ['Computer Science', 'senior', ['SS1A', 'SS2A', 'SS3A']]] },
-  { name: 'Mrs. Blessing Ade', username: 'blessing.ade', staffNo: 'STF/010', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0010', teaches: [['Religious Knowledge', 'junior', ['JSS1A', 'JSS1B', 'JSS2A', 'JSS3A']], ['Christian Religious Studies', 'senior', ['SS1A', 'SS1B', 'SS2A', 'SS3A']]] },
+  { name: 'Mrs. Fatima Yusuf', username: 'fatima.yusuf', staffNo: 'STF/008', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0008', teaches: [['English Language', 'senior', ['SS1A', 'SS1B', 'SS2A', 'SS3A']]] },
+  { name: 'Mr. Peter Okonkwo', username: 'peter.okonkwo', staffNo: 'STF/009', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0009', teaches: [['Digital Technology', 'junior', ['JSS1A', 'JSS1B', 'JSS2A', 'JSS3A']], ['Digital Technology', 'senior', ['SS1A', 'SS2A', 'SS3A']]] },
+  { name: 'Mrs. Blessing Ade', username: 'blessing.ade', staffNo: 'STF/010', designation: 'subject_teacher', formClass: null, phone: '+234 803 100 0010', teaches: [['Religious Knowledge', 'junior', ['JSS1A', 'JSS1B', 'JSS2A', 'JSS3A']], ['Citizenship and Heritage Studies', 'senior', ['SS1A', 'SS1B', 'SS2A', 'SS3A']]] },
 ];
 
 const MALE = ['Chinedu', 'Emeka', 'Tunde', 'Segun', 'Musa', 'Ibrahim', 'Yakubu', 'Kelechi', 'Obinna', 'Femi', 'Dapo', 'Uche', 'Bashir', 'Ifeanyi', 'Adewale', 'Gbenga', 'Kunle', 'Chidi', 'Nnamdi', 'Suleiman'];
