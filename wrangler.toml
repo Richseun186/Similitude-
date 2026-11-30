@@ -31,7 +31,7 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "school-result-system"
-database_id = "9aefbf3a-38b1-42ee-aa5a-6791564f9d3d"
+database_id = "3c22548e-7c14-497d-9e82-3a1b64fa9d54"
 
 # Secrets (SEED_TOKEN) are configured with `wrangler secret put SEED_TOKEN`.
 # For local `wrangler dev` only, put SEED_TOKEN in a .dev.vars file.
